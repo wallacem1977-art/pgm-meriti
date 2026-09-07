@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Processos | PGM Meriti 4D</title>
+    <meta name="description" content="Portal de Controle Interno de Processos da Procuradoria Geral do Município São João de Meriti">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Three.js (Necessário para a animação 4D) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Remover o Three.js, não precisaremos mais dele -->
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        heading: ['Outfit', 'sans-serif'],
+                        body: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            blue: '#0ea5e9',
+                            green: '#10b981',
+                            amber: '#f59e0b',
+                            indigo: '#6366f1',
+                            dark: '#030712',
+                            light: '#f8fafc'
+                        }
+                    },
+                    animation: {
+                        'gradient-x': 'gradient-x 8s ease infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        'gradient-x': {
+                            '0%, 100%': {
+                                'background-size': '200% 200%',
+                                'background-position': 'left center'
+                            },
+                            '50%': {
+                                'background-size': '200% 200%',
+                                'background-position': 'right center'
+                            },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-15px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Modern CSS Variables & Resets */
+        :root {
+            --glass-bg-light: rgba(255, 255, 255, 0.6);
+            --glass-border-light: rgba(255, 255, 255, 0.8);
+            --glass-shadow-light: 0 8px 32px 0 rgba(14, 165, 233, 0.1);
+
+            /* Cores usadas por textos e ícones no tema claro */
+            --icon-blue: #0369a1;
+            --icon-green: #047857;
+            --icon-amber: #b45309;
+            --icon-indigo: #4338ca;
+            --icon-neutral: #334155;
+            
+            --glass-bg-dark: rgba(15, 23, 42, 0.4);
+            --glass-border-dark: rgba(255, 255, 255, 0.08);
+            --glass-shadow-dark: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        html.dark {
+            /* Cores mais luminosas para manter a leitura sobre o fundo escuro */
+            --icon-blue: #38bdf8;
+            --icon-green: #34d399;
+            --icon-amber: #fbbf24;
+            --icon-indigo: #a5b4fc;
+            --icon-neutral: #cbd5e1;
+        }
+
+        /*
+         * No modo claro, classes que servem de cor clara no modo escuro
+         * recebem uma alternativa escura para preservar o contraste.
+         * A regra é limitada a elementos de texto; os ícones brancos dentro
+         * dos círculos coloridos continuam brancos.
+         */
+        html:not(.dark) .dark\:text-white { color: #0f172a !important; }
+        html:not(.dark) .dark\:text-slate-100 { color: #1e293b !important; }
+        html:not(.dark) .dark\:text-slate-200 { color: #1e293b !important; }
+        html:not(.dark) .dark\:text-slate-300 { color: #334155 !important; }
+        html:not(.dark) .dark\:text-slate-400 { color: #475569 !important; }
+        html:not(.dark) .dark\:text-slate-500 { color: #64748b !important; }
+        html:not(.dark) .dark\:text-sky-400 { color: #0369a1 !important; }
+
+        /* Contorno neutro para destacar os ícones sobre o fundo claro. */
+        html:not(.dark) .icon-box {
+            border-color: #cbd5e1 !important;
+            box-shadow: inset 0 0 0 1px rgba(100, 116, 139, 0.12),
+                        0 2px 6px rgba(15, 23, 42, 0.06);
+        }
+
+        html:not(.dark) .section-icon-pulse {
+            border: 1px solid rgba(100, 116, 139, 0.45);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #030712; /* Fallback */
+            color: #f8fafc;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Container do Fundo 4D (Three.js) */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -2;
+            background-color: #030712; /* Fundo escuro base */
+            transition: background-color 0.5s ease;
+        }
+
+        html:not(.dark) #canvas-container {
+            background-color: #f1f5f9; /* Fundo claro base */
+        }
+
+        /* Ultra-Modern Glass Card with 3D capabilities */
+        .tilt-card {
+            transform-style: preserve-3d;
+            transform: perspective(1000px);
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .tilt-card-inner {
+            background: var(--glass-bg-dark);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border-dark);
+            box-shadow: var(--glass-shadow-dark);
+            transform: translateZ(30px); /* Pops the content out of the card */
+            transition: transform 0.1s ease;
+        }
+
+        html:not(.dark) .tilt-card-inner {
+            background: var(--glass-bg-light);
+            border: 1px solid var(--glass-border-light);
+            box-shadow: var(--glass-shadow-light);
+        }
+
+        /* Holographic Glow effect on hover */
+        .tilt-card::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: inherit;
+            background: linear-gradient(45deg, transparent, rgba(14, 165, 233, 0.3), transparent);
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            filter: blur(10px);
+        }
+
+        .tilt-card:hover::before {
+            opacity: 1;
+        }
+
+        /* Typography Gradients */
+        .text-gradient-premium {
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-image: linear-gradient(to right, #38bdf8, #818cf8, #34d399);
+            background-size: 200% auto;
+        }
+
+        html:not(.dark) .text-gradient-premium {
+            background-image: linear-gradient(to right, #0284c7, #4f46e5, #059669);
+        }
+
+        /* Logo Enhancement */
+        .logo-wrapper {
+            position: relative;
+            display: inline-block;
+            perspective: 900px;
+        }
+
+        /* Entrada da marca: surge ao fundo, avança e expande brevemente na tela. */
+        .logo-emerge {
+            animation: logo-emerge 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+            transform-origin: center center;
+            will-change: transform, opacity, filter;
+        }
+
+        .logo-wrapper::after {
+            content: '';
+            position: absolute;
+            inset: 28% 12%;
+            border: 2px solid rgba(14, 165, 233, 0.45);
+            border-radius: 999px;
+            opacity: 0;
+            pointer-events: none;
+            animation: logo-burst 1.4s 0.35s ease-out both;
+        }
+
+        @keyframes logo-emerge {
+            0% {
+                opacity: 0;
+                transform: translateZ(-500px) scale(0.08) rotateX(18deg);
+                filter: blur(18px) saturate(0.5);
+            }
+            55% {
+                opacity: 1;
+                transform: translateZ(0) scale(1.12) rotateX(0deg);
+                filter: blur(0) saturate(1.15);
+            }
+            76% {
+                transform: translateZ(0) scale(0.96);
+            }
+            100% {
+                opacity: 1;
+                transform: translateZ(0) scale(1);
+                filter: blur(0) saturate(1);
+            }
+        }
+
+        @keyframes logo-burst {
+            0% { opacity: 0.8; transform: scale(0.35); }
+            100% { opacity: 0; transform: scale(1.8); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .logo-emerge,
+            .logo-wrapper::after {
+                animation: none;
+            }
+            .logo-emerge {
+                opacity: 1;
+                transform: none;
+                filter: none;
+            }
+        }
+        
+        .logo-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 120%;
+            height: 120%;
+            background: radial-gradient(circle, rgba(14,165,233,0.4) 0%, transparent 70%);
+            filter: blur(20px);
+            z-index: -1;
+            animation: pulse-glow 4s infinite alternate;
+        }
+
+        html:not(.dark) .logo-glow {
+            background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, transparent 70%);
+        }
+
+        @keyframes pulse-glow {
+            0% { opacity: 0.5; transform: translate(-50%, -50%) scale(0.9); }
+            100% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        /* Icon Wrapper styling */
+        .icon-box {
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Os ícones e seus textos mudam de tonalidade junto com o tema. */
+        .icon-box[class*="text-brand-blue"] { color: var(--icon-blue) !important; }
+        .icon-box[class*="text-brand-green"] { color: var(--icon-green) !important; }
+        .icon-box[class*="text-brand-amber"] { color: var(--icon-amber) !important; }
+        .icon-box[class*="text-brand-indigo"] { color: var(--icon-indigo) !important; }
+        .icon-box[class*="text-slate-700"] { color: var(--icon-neutral) !important; }
+
+        /* Links de ação também acompanham a paleta do tema. */
+        html:not(.dark) .tilt-card-inner .text-brand-blue { color: var(--icon-blue) !important; }
+        html.dark .tilt-card-inner .text-brand-blue { color: var(--icon-blue) !important; }
+        html:not(.dark) .tilt-card-inner .text-brand-amber { color: var(--icon-amber) !important; }
+        html.dark .tilt-card-inner .text-brand-amber { color: var(--icon-amber) !important; }
+        html:not(.dark) .tilt-card-inner .text-brand-indigo { color: var(--icon-indigo) !important; }
+        html.dark .tilt-card-inner .text-brand-indigo { color: var(--icon-indigo) !important; }
+
+        .icon-box::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.4), transparent);
+            transform: skewX(-20deg);
+            transition: left 0.7s ease;
+        }
+        .tilt-card:hover .icon-box::after {
+            left: 200%;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(14, 165, 233, 0.5);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(14, 165, 233, 0.8);
+        }
+
+        /* Scroll Reveal Animations */
+        .reveal {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: all 0.8s cubic-bezier(0.5, 0, 0, 1);
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .delay-100 { transition-delay: 100ms; }
+        .delay-200 { transition-delay: 200ms; }
+        .delay-300 { transition-delay: 300ms; }
+        .delay-400 { transition-delay: 400ms; }
+        .delay-500 { transition-delay: 500ms; }
+
+        /* Pulse Animation for Icons */
+        @keyframes icon-pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.4); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(14, 165, 233, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+        }
+        .section-icon-pulse {
+            animation: icon-pulse 3s infinite;
+        }
+
+        /* Dynamic Card Shine Effect */
+        .tilt-card-inner::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -150%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.15), transparent);
+            transform: skewX(-25deg);
+            z-index: 10;
+            pointer-events: none;
+        }
+        .tilt-card:hover .tilt-card-inner::after {
+            animation: shine 0.8s forwards;
+        }
+        @keyframes shine {
+            100% { left: 200%; }
+        }
+    </style>
+</head>
+
+<body class="text-slate-800 dark:text-slate-200 antialiased min-h-screen relative dark">
+
+    <!-- Fundo 4D - Renderizado via Three.js -->
+    <div id="canvas-container"></div>
+
+    <!-- Theme Toggle -->
+    <div class="fixed top-6 right-6 z-50">
+        <button id="theme-toggle" class="tilt-card w-14 h-14 rounded-2xl flex items-center justify-center text-2xl text-slate-700 dark:text-slate-200 hover:text-brand-blue focus:outline-none transition-colors border border-slate-200/20 bg-white/10 dark:bg-black/20 backdrop-blur-md shadow-lg" aria-label="Toggle Theme">
+            <div class="tilt-card-inner w-full h-full rounded-2xl flex items-center justify-center border-none shadow-none bg-transparent backdrop-blur-none">
+                <i class="fa-solid fa-moon" id="theme-icon"></i>
+            </div>
+        </button>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container mx-auto px-4 py-16 md:py-24 max-w-7xl relative z-10">
+        
+        <!-- Header Section -->
+        <header class="text-center mb-24 relative">
+            <div class="logo-wrapper mb-10 animate-float reveal">
+                <div class="logo-glow"></div>
+                <img src="logo.png" alt="Logo da Prefeitura de São João de Meriti" class="logo-emerge h-36 md:h-52 lg:h-60 object-contain relative z-10 rounded-xl shadow-2xl dark:shadow-brand-blue/20">
+            </div>
+            
+            <h1 class="font-heading text-5xl md:text-6xl lg:text-7xl font-extrabold mb-6 tracking-tight reveal delay-100">
+                <span class="text-gradient-premium animate-gradient-x">Controle de Processos</span>
+            </h1>
+            
+            <div class="inline-block relative reveal delay-200">
+                <h2 class="font-heading text-xl md:text-2xl text-brand-blue dark:text-sky-400 uppercase tracking-[0.2em] font-semibold mb-8">
+                    Procuradoria Geral - SJM
+                </h2>
+                <!-- High-tech decorative line -->
+                <div class="absolute -bottom-4 left-1/2 transform -translate-x-1/2 w-24 h-1 bg-gradient-to-r from-transparent via-brand-blue to-transparent rounded-full opacity-50"></div>
+            </div>
+            
+            <p class="text-slate-600 dark:text-slate-400 max-w-2xl mx-auto text-lg md:text-xl font-light mt-8 reveal delay-300">
+                Acesso centralizado e seguro aos Sistemas de Controle e painéis internos para os servidores da procuradoria.
+            </p>
+        </header>
+
+        <main class="space-y-24">
+            
+            <!-- SECTION: Sistemas da Procuradoria -->
+            <section class="relative">
+                <div class="flex items-center gap-4 mb-10 reveal">
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-brand-blue to-sky-400 flex items-center justify-center shadow-lg shadow-brand-blue/30 text-white section-icon-pulse">
+                        <i class="fa-solid fa-laptop-code text-xl"></i>
+                    </div>
+                    <h3 class="font-heading text-3xl font-bold dark:text-white text-slate-900 tracking-tight">Sistemas da Procuradoria</h3>
+                    <div class="h-[1px] flex-grow bg-gradient-to-r from-brand-blue/50 to-transparent ml-4"></div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <!-- Card 1 -->
+                    <a href="https://wallacem1977-art.github.io/pgmcontrole/" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-100">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-blue/10 text-brand-blue flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-blue/20">
+                                <i class="fa-solid fa-cogs"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Sistema de Controle de Processo</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Gestão principal e acompanhamento de fluxos processuais internos.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-blue flex items-center justify-between group-hover:text-sky-400 transition-colors">
+                                <span>Acessar Sistema</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+
+                    <!-- Card 2 -->
+                    <a href="https://wallacem1977-art.github.io/pgmarquivomovel/" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-200">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-blue/10 text-brand-blue flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-blue/20">
+                                <i class="fa-solid fa-box-archive"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Sistema do Arquivo Móvel</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Consulta e gerenciamento do acervo de documentos físicos.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-blue flex items-center justify-between group-hover:text-sky-400 transition-colors">
+                                <span>Acessar Sistema</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+
+                    <!-- Card 3: Novo Acesso ao Sistema de Controle de Ofícios do MP -->
+                    <a href="https://wallacem1977-art.github.io/controlemp/" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-300">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-blue/10 text-brand-blue flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-blue/20">
+                                <i class="fa-solid fa-building-columns"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Sistema de Controle de Ofícios do MP</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Gestão e acompanhamento digital de demandas e ofícios do MP.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-blue flex items-center justify-between group-hover:text-sky-400 transition-colors">
+                                <span>Acessar Sistema</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+
+                    <!-- Card 4 -->
+                    <a href="https://docs.google.com/spreadsheets/d/1fCVeFqTwVe7nZv_uWlGolAOcppft1f1RsMYu-bj1978/edit#gid=0" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-100">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-amber/10 text-brand-amber flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-amber/20">
+                                <i class="fa-solid fa-file-invoice"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Controle de PA</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Planilha de monitoramento de Processos Administrativos.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-amber flex items-center justify-between group-hover:text-amber-300 transition-colors">
+                                <span>Acessar Planilha</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- SECTION: Contratos -->
+            <section class="relative">
+                <div class="flex items-center gap-4 mb-10 reveal">
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-brand-green to-emerald-400 flex items-center justify-center shadow-lg shadow-brand-green/30 text-white section-icon-pulse" style="animation-delay: 0.5s;">
+                        <i class="fa-solid fa-file-contract text-xl"></i>
+                    </div>
+                    <h3 class="font-heading text-3xl font-bold dark:text-white text-slate-900 tracking-tight">Contratos</h3>
+                    <div class="h-[1px] flex-grow bg-gradient-to-r from-brand-green/50 to-transparent ml-4"></div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <a href="https://docs.google.com/spreadsheets/d/1ikWQQKfwB-KIMXkuy7cYhNnVVGBK-2IJoX6We0TJpn4/edit#gid=1533831352" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-100">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-green/10 text-brand-green flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-green/20">
+                                <i class="fa-solid fa-handshake"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Contratos, Convênios e Atas</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Gerenciamento de termos aditivos e documentos legais.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-green flex items-center justify-between group-hover:text-emerald-400 transition-colors">
+                                <span>Acessar Planilha</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+
+                    <a href="https://docs.google.com/spreadsheets/d/1LX34sfFnME6zA6WO8-NC77TieRFjzseGnCb9Pmpc_GI/edit#gid=735324936" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-200">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-blue/10 text-brand-blue flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-blue/20">
+                                <i class="fa-solid fa-file-signature"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Contratos no SIGFIS - TCERJ</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Controle de contratos reportados ao Tribunal de Contas.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-blue flex items-center justify-between group-hover:text-sky-400 transition-colors">
+                                <span>Acessar Planilha</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- SECTION: Base de Conhecimento -->
+            <section class="relative">
+                <div class="flex items-center gap-4 mb-10 reveal">
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-brand-amber to-amber-400 flex items-center justify-center shadow-lg shadow-brand-amber/30 text-white section-icon-pulse" style="animation-delay: 0.75s;">
+                        <i class="fa-solid fa-book-bookmark text-xl"></i>
+                    </div>
+                    <h3 class="font-heading text-3xl font-bold dark:text-white text-slate-900 tracking-tight">Base de Conhecimento</h3>
+                    <div class="h-[1px] flex-grow bg-gradient-to-r from-brand-amber/50 to-transparent ml-4"></div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                    <!-- Card 1: Procurador Geral (Antigo) -->
+                    <a href="https://docs.google.com/spreadsheets/d/1c_eboswY0-czVqsDz_1xDtXJhoBJ0Hvw4_D3zmrzZZ8/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-100">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-amber/10 text-brand-amber flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-amber/20">
+                                <i class="fa-solid fa-user-tie"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Procurador Geral (Antigo)</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Base histórica de registros da procuradoria geral.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-amber flex items-center justify-between group-hover:text-amber-300 transition-colors">
+                                <span>Acessar Planilha</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+
+                    <!-- Card 2: Procuradores e Advogados (Antigo) -->
+                    <a href="https://docs.google.com/spreadsheets/d/1WfuC6WGvejGoUADmnfsI6b0rvyKBVAedJWkI58BhFYQ/edit?gid=914221269#gid=914221269" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-200">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-amber/10 text-brand-amber flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-amber/20">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Procuradores e Advogados (Antigo)</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Planilha legada de controle da equipe jurídica.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-amber flex items-center justify-between group-hover:text-amber-300 transition-colors">
+                                <span>Acessar Planilha</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+
+                    <!-- Card 3: Arquivo Móvel (Antigo) -->
+                    <a href="https://docs.google.com/spreadsheets/d/1AbGfcfIWKAX61cHF69GTRBhQ1OXXpwvbojdP3YY77iI/edit#gid=0" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-300">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-amber/10 text-brand-amber flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-amber/20">
+                                <i class="fa-solid fa-box-archive"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Arquivo Móvel (Antigo)</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Base de dados histórica do arquivo físico.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-amber flex items-center justify-between group-hover:text-amber-300 transition-colors">
+                                <span>Acessar Planilha</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+
+                    <!-- Card 4: Ofícios do Ministério Público (Antigo) -->
+                    <a href="https://docs.google.com/spreadsheets/d/1rKSTkbr-D-lELYkTv7ekxGK4u40natInOgQEQuAg3IA/edit#gid=1132505285" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-400">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex flex-col h-full group">
+                            <div class="icon-box w-14 h-14 rounded-2xl bg-brand-amber/10 text-brand-amber flex items-center justify-center text-2xl mb-6 shadow-inner border border-brand-amber/20">
+                                <i class="fa-solid fa-landmark-dome"></i>
+                            </div>
+                            <h4 class="font-heading text-xl font-bold mb-3 dark:text-slate-100 text-slate-800">Ofícios do Ministério Público (Antigo)</h4>
+                            <p class="text-sm dark:text-slate-400 text-slate-500 mb-6 flex-grow">Acompanhamento histórico de demandas e ofícios do MP.</p>
+                            <div class="mt-auto pt-4 border-t border-slate-500/20 text-sm font-bold text-brand-amber flex items-center justify-between group-hover:text-amber-300 transition-colors">
+                                <span>Acessar Planilha</span>
+                                <i class="fa-solid fa-arrow-right transform group-hover:translate-x-2 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- SECTION: Site e Sistemas Externos -->
+            <section class="relative">
+                <div class="flex items-center gap-4 mb-10 reveal">
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-brand-indigo to-indigo-400 flex items-center justify-center shadow-lg shadow-indigo-500/30 text-white section-icon-pulse" style="animation-delay: 1s;">
+                        <i class="fa-solid fa-earth-americas text-xl"></i>
+                    </div>
+                    <h3 class="font-heading text-3xl font-bold dark:text-white text-slate-900 tracking-tight">Sistemas Externos</h3>
+                    <div class="h-[1px] flex-grow bg-gradient-to-r from-brand-indigo/50 to-transparent ml-4"></div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <a href="https://loginunico.meriti.rj.gov.br/loginunico/open.do?action=open&sys=SLU" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-100">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex items-center gap-6 h-full group">
+                            <div class="icon-box shrink-0 w-16 h-16 rounded-2xl bg-brand-indigo/10 text-brand-indigo flex items-center justify-center text-3xl shadow-inner border border-brand-indigo/20">
+                                <i class="fa-solid fa-desktop"></i>
+                            </div>
+                            <div class="flex-grow">
+                                <h4 class="font-heading text-xl font-bold mb-1 dark:text-slate-100 text-slate-800">Sistema de Gestão Pública</h4>
+                                <p class="text-sm dark:text-slate-400 text-slate-500 mb-3">(Protocolo e Arrecadação)</p>
+                                <div class="text-sm font-bold text-brand-indigo flex items-center gap-2 group-hover:text-indigo-400 transition-colors">
+                                    Abrir Portal <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <a href="https://baixada.sei.rj.gov.br/sei" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-200">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex items-center gap-6 h-full group">
+                            <div class="icon-box shrink-0 w-16 h-16 rounded-2xl bg-brand-indigo/10 text-brand-indigo flex items-center justify-center text-3xl shadow-inner border border-brand-indigo/20">
+                                <i class="fa-solid fa-folder-open"></i>
+                            </div>
+                            <div class="flex-grow">
+                                <h4 class="font-heading text-xl font-bold mb-1 dark:text-slate-100 text-slate-800">Sistema SEI</h4>
+                                <p class="text-sm dark:text-slate-400 text-slate-500 mb-3">Sistema Eletrônico de Informações</p>
+                                <div class="text-sm font-bold text-brand-indigo flex items-center gap-2 group-hover:text-indigo-400 transition-colors">
+                                    Abrir Sistema <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <a href="https://webmail.meriti.rj.gov.br" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-300">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex items-center gap-6 h-full group">
+                            <div class="icon-box shrink-0 w-16 h-16 rounded-2xl bg-brand-indigo/10 text-brand-indigo flex items-center justify-center text-3xl shadow-inner border border-brand-indigo/20">
+                                <i class="fa-solid fa-envelope-open-text"></i>
+                            </div>
+                            <div class="flex-grow">
+                                <h4 class="font-heading text-xl font-bold mb-1 dark:text-slate-100 text-slate-800">E-mail Institucional</h4>
+                                <p class="text-sm dark:text-slate-400 text-slate-500 mb-3">Acesso ao Webmail Meriti</p>
+                                <div class="text-sm font-bold text-brand-indigo flex items-center gap-2 group-hover:text-indigo-400 transition-colors">
+                                    Acessar Caixa <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <a href="http://meriti.rj.gov.br" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-400">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex items-center gap-6 h-full group">
+                            <div class="icon-box shrink-0 w-16 h-16 rounded-2xl bg-slate-500/10 dark:text-slate-300 text-slate-700 flex items-center justify-center text-3xl shadow-inner border border-slate-500/20">
+                                <i class="fa-brands fa-landmark"></i>
+                            </div>
+                            <div class="flex-grow">
+                                <h4 class="font-heading text-xl font-bold mb-1 dark:text-slate-100 text-slate-800">Site da Prefeitura</h4>
+                                <p class="text-sm dark:text-slate-400 text-slate-500 mb-3">Portal Oficial de São João de Meriti</p>
+                                <div class="text-sm font-bold dark:text-slate-300 text-slate-600 flex items-center gap-2 group-hover:text-slate-400 transition-colors">
+                                    Visitar Site <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <a href="https://www.saojoaodemeriti.rj.leg.br/" target="_blank" rel="noopener noreferrer" class="tilt-card block rounded-3xl h-full reveal delay-500">
+                        <div class="tilt-card-inner rounded-3xl p-8 flex items-center gap-6 h-full group">
+                            <div class="icon-box shrink-0 w-16 h-16 rounded-2xl bg-slate-500/10 dark:text-slate-300 text-slate-700 flex items-center justify-center text-3xl shadow-inner border border-slate-500/20">
+                                <i class="fa-solid fa-gavel"></i>
+                            </div>
+                            <div class="flex-grow">
+                                <h4 class="font-heading text-xl font-bold mb-1 dark:text-slate-100 text-slate-800">Câmara de Vereadores</h4>
+                                <p class="text-sm dark:text-slate-400 text-slate-500 mb-3">Poder Legislativo de Meriti</p>
+                                <div class="text-sm font-bold dark:text-slate-300 text-slate-600 flex items-center gap-2 group-hover:text-slate-400 transition-colors">
+                                    Visitar Site <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="mt-32 pt-8 border-t border-slate-400/20 text-center relative reveal">
+            <p class="font-medium dark:text-slate-400 text-slate-600">&copy; <span id="currentYear"></span> Procuradoria Geral do Município - São João de Meriti.</p>
+            <p class="mt-2 text-sm dark:text-slate-500 text-slate-400 opacity-80">Produzido por: Wallace Muniz</p>
+        </footer>
+    </div>
+
+    <script>
+        // Set Year
+        document.getElementById('currentYear').textContent = new Date().getFullYear();
+
+        // Variáveis Globais do Three.js para o Fundo 4D (Declaradas no topo para evitar erros)
+        let scene, camera, renderer, particles, material;
+        let mouseX = 0, mouseY = 0;
+        let windowHalfX = window.innerWidth / 2;
+        let windowHalfY = window.innerHeight / 2;
+        let clock = new THREE.Clock();
+
+        // --- 1. Theme Logic ---
+        const themeToggle = document.getElementById('theme-toggle');
+        const icon = document.getElementById('theme-icon');
+        const html = document.documentElement;
+
+        function update4DTheme(isDark) {
+            if (!material) return; // Proteção se a cena não carregou ainda
+            if (isDark) {
+                material.uniforms.opacity.value = 0.78;
+                material.blending = THREE.AdditiveBlending;
+            } else {
+                material.uniforms.opacity.value = 0.7;
+                material.blending = THREE.NormalBlending;
+            }
+        }
+
+        function setTheme(isDark) {
+            if (isDark) {
+                html.classList.add('dark');
+                icon.classList.remove('fa-moon');
+                icon.classList.add('fa-sun');
+                localStorage.setItem('theme', 'dark');
+            } else {
+                html.classList.remove('dark');
+                icon.classList.remove('fa-sun');
+                icon.classList.add('fa-moon');
+                localStorage.setItem('theme', 'light');
+            }
+            update4DTheme(isDark); // Atualiza o fundo 3D junto com o HTML
+        }
+
+        // Init theme
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            setTheme(true);
+        } else {
+            setTheme(false); // Modo claro como padrão quando não há preferência salva
+        }
+
+        themeToggle.addEventListener('click', () => setTheme(!html.classList.contains('dark')));
+
+
+        // --- 2. 3D Tilt Card Effect (Vanilla JS) ---
+        const cards = document.querySelectorAll('.tilt-card');
+        
+        cards.forEach(card => {
+            const inner = card.querySelector('.tilt-card-inner');
+            
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left; // x position within the element
+                const y = e.clientY - rect.top;  // y position within the element
+                
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                
+                // Calculate rotation (max 10 degrees)
+                const rotateX = ((y - centerY) / centerY) * -10;
+                const rotateY = ((x - centerX) / centerX) * 10;
+                
+                inner.style.transform = `translateZ(30px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+            });
+            
+            card.addEventListener('mouseleave', () => {
+                // Reset rotation smoothly
+                inner.style.transform = `translateZ(30px) rotateX(0deg) rotateY(0deg)`;
+            });
+        });
+
+
+        // --- 3. Lógica do Fundo 4D Paramétrico (Three.js) ---
+        function init4D() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 1, 10000);
+            camera.position.z = 1200; // Câmera um pouco mais distante para ver a onda toda
+
+            renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            const geometry = new THREE.BufferGeometry();
+            
+            // Criando uma grade de pontos
+            const amountX = 70;
+            const amountY = 70;
+            const numParticles = amountX * amountY;
+            
+            const positions = new Float32Array(numParticles * 3);
+            const scales = new Float32Array(numParticles);
+            const colors = new Float32Array(numParticles * 3);
+            const brazilPalette = [
+                new THREE.Color(0x009c3b), // verde
+                new THREE.Color(0xffdf00), // amarelo
+                new THREE.Color(0x002776), // azul
+                new THREE.Color(0xffffff)  // branco
+            ];
+
+            let i = 0, j = 0, colorIndex = 0;
+            const separation = 80;
+
+            for (let ix = 0; ix < amountX; ix++) {
+                for (let iy = 0; iy < amountY; iy++) {
+                    positions[i] = ix * separation - ((amountX * separation) / 2); // x
+                    positions[i + 1] = 0; // y
+                    positions[i + 2] = iy * separation - ((amountY * separation) / 2); // z
+                    scales[j] = 1;
+                    const particleColor = brazilPalette[(ix * 3 + iy * 5) % brazilPalette.length];
+                    colors[colorIndex] = particleColor.r;
+                    colors[colorIndex + 1] = particleColor.g;
+                    colors[colorIndex + 2] = particleColor.b;
+                    i += 3;
+                    j++;
+                    colorIndex += 3;
+                }
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('scale', new THREE.BufferAttribute(scales, 1));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            // Shader Material para dar efeito de brilho e controle de tamanho
+            material = new THREE.ShaderMaterial({
+                uniforms: {
+                    opacity: { value: 0.78 }
+                },
+                vertexShader: `
+                    attribute float scale;
+                    attribute vec3 color;
+                    varying vec3 particleColor;
+                    void main() {
+                        particleColor = color;
+                        vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+                        gl_PointSize = scale * ( 300.0 / - mvPosition.z );
+                        gl_Position = projectionMatrix * mvPosition;
+                    }
+                `,
+                fragmentShader: `
+                    uniform float opacity;
+                    varying vec3 particleColor;
+                    void main() {
+                        if ( length( gl_PointCoord - vec2( 0.5, 0.5 ) ) > 0.475 ) discard;
+                        gl_FragColor = vec4( particleColor, opacity );
+                    }
+                `,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+
+            // Sincronizar cor inicial com o tema
+            update4DTheme(html.classList.contains('dark'));
+
+            // Eventos interativos
+            document.addEventListener('mousemove', onDocumentMouseMove);
+            window.addEventListener('resize', onWindowResize);
+
+            // Iniciar ciclo de animação
+            animate4D();
+        }
+
+        function onWindowResize() {
+            windowHalfX = window.innerWidth / 2;
+            windowHalfY = window.innerHeight / 2;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onDocumentMouseMove(event) {
+            // Suaviza a posição do mouse
+            mouseX = event.clientX - windowHalfX;
+            mouseY = event.clientY - windowHalfY;
+        }
+
+        function animate4D() {
+            requestAnimationFrame(animate4D);
+            render4D();
+        }
+
+        function render4D() {
+            // Efeito de Parallax suave com a câmera
+            camera.position.x += (mouseX - camera.position.x) * 0.05;
+            camera.position.y += (-mouseY - camera.position.y) * 0.05;
+            camera.lookAt(scene.position);
+
+            const positions = particles.geometry.attributes.position.array;
+            const scales = particles.geometry.attributes.scale.array;
+            const time = clock.getElapsedTime() * 1.5; // Velocidade do tempo (4ª dimensão)
+
+            let i = 0, j = 0;
+            const amountX = 70;
+            const amountY = 70;
+
+            // Matemática das ondas (Seno/Cosseno) evoluindo no tempo
+            for (let ix = 0; ix < amountX; ix++) {
+                for (let iy = 0; iy < amountY; iy++) {
+                    positions[i + 1] = (Math.sin((ix + time) * 0.3) * 50) +
+                                       (Math.sin((iy + time) * 0.5) * 50);
+                    
+                    scales[j] = (Math.sin((ix + time) * 0.3) + 1) * 8 +
+                                (Math.sin((iy + time) * 0.5) + 1) * 8;
+                    i += 3;
+                    j++;
+                }
+            }
+
+            particles.geometry.attributes.position.needsUpdate = true;
+            particles.geometry.attributes.scale.needsUpdate = true;
+
+            renderer.render(scene, camera);
+        }
+
+        // Aguarda a janela carregar para iniciar o pesado Three.js
+        window.onload = function() {
+            init4D();
+        };
+
+
+        // --- 4. Scroll Reveal Animations (Intersection Observer) ---
+        function initScrollAnimations() {
+            const observerOptions = {
+                root: null,
+                rootMargin: '0px',
+                threshold: 0.15 // Trigger when 15% of the element is visible
+            };
+
+            const observer = new IntersectionObserver((entries, observer) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('active');
+                        observer.unobserve(entry.target); // Stop observing once animated
+                    }
+                });
+            }, observerOptions);
+
+            // Select all elements with the 'reveal' class
+            const revealElements = document.querySelectorAll('.reveal');
+            revealElements.forEach(el => observer.observe(el));
+            
+            // Trigger animation for elements already in viewport on load
+            setTimeout(() => {
+                revealElements.forEach(el => {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.top < window.innerHeight) {
+                        el.classList.add('active');
+                    }
+                });
+            }, 100);
+        }
+
+        // Initialize scroll animations after DOM is fully loaded
+        document.addEventListener('DOMContentLoaded', initScrollAnimations);
+
+    </script>
+</body>
+</html>
